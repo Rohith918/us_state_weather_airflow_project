@@ -19,16 +19,14 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       PYTHONPATH: /opt/airflow
-      BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN}
-      BLOB_UPLOAD_BASE_URL: ${BLOB_UPLOAD_BASE_URL:-https://blob.vercel-storage.com}
-      BLOB_PUBLIC_BASE_URL: ${BLOB_PUBLIC_BASE_URL:-https://mewmco8dma0rlvkg.public.blob.vercel-storage.com}
       MONGO_URI: ${MONGO_URI}
       MONGO_DB: ${MONGO_DB:-weather}
     volumes:
       - ./dags:/opt/airflow/dags
       - ./scripts:/opt/airflow/scripts
       - ./data:/opt/airflow/data
+      - ./requirements.txt:/opt/airflow/requirements.txt
     ports:
       - "8080:8080"
     command: |
-      bash -c "airflow scheduler & airflow webserver"
+      bash -c "pip install --no-cache-dir -r /opt/airflow/requirements.txt && airflow scheduler & airflow webserver"

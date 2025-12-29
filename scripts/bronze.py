@@ -38,6 +38,13 @@ def fetch_weather(state, lat, lon):
         for attempt in range(4):
             try:
                 response = session.get(BASE_URL, params=params, timeout=(10, 120))
+                if response.status_code == 429:
+                    retry_after = response.headers.get("Retry-After")
+                    wait = 2 ** attempt
+                    if retry_after and retry_after.isdigit():
+                        wait = int(retry_after)
+                    time.sleep(wait)
+                    continue
                 response.raise_for_status()
                 data = response.json()
                 break

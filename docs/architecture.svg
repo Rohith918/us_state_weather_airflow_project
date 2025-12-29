@@ -37,9 +37,9 @@
 
   <rect x="460" y="70" width="420" height="230" rx="14" fill="url(#card)" stroke="#cbd5e1" stroke-width="1.5" filter="url(#shadow)"/>
   <text x="480" y="100" class="box-title">Host Volume: /data</text>
-  <text x="480" y="130" class="text">bronze/ state=.../hourly_weather.csv</text>
-  <text x="480" y="155" class="text">silver/ hourly_weather.csv</text>
-  <text x="480" y="180" class="text">gold/ daily | weekly | monthly | yearly</text>
+  <text x="480" y="130" class="text">bronze_state_{state}_date_{range}_hourly_weather</text>
+  <text x="480" y="155" class="text">silver_hourly_weather</text>
+  <text x="480" y="180" class="text">gold_daily | weekly | monthly | yearly</text>
 
   <line x1="340" y1="120" x2="460" y2="120" class="arrow"/>
   <line x1="340" y1="245" x2="460" y2="200" class="arrow"/>

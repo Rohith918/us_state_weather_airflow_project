@@ -6,8 +6,8 @@ from pymongo import MongoClient
 
 
 def get_db():
-    uri = os.getenv("MONGO_URI", "mongodb://mongo:27017")
-    db_name = os.getenv("MONGO_DB", "weather")
+    uri = os.getenv("MONGO_URI", "mongodb+srv://RohithN918:RohithN918@open-meteo-data.alecenm.mongodb.net/db")
+    db_name = os.getenv("MONGO_DB", "db")
     client = MongoClient(uri)
     return client[db_name]
 

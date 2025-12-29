@@ -1,17 +1,17 @@
 # US State Weather Airflow Project
 
 Pipeline that pulls 5 years of hourly weather history per US state and builds
-bronze, silver, and gold datasets in CSV format. Orchestrated with Apache Airflow
-and backed by Postgres.
+bronze, silver, and gold datasets in MongoDB. Orchestrated with Apache Airflow
+and backed by Postgres for Airflow metadata.
 
 ## What it does
 
 - **Bronze**: fetches hourly weather history from Open-Meteo Archive and writes
-  `hourly_weather.csv` per state/date-range folder.
+  documents into a per-state/date-range MongoDB collection.
 - **Silver**: validates schema, coerces types, fills numeric nulls with means, and
-  writes a consolidated `hourly_weather.csv`.
+  writes a consolidated `silver_hourly_weather` collection.
 - **Gold**: produces daily, current-week daily, monthly, and yearly aggregates
-  with temperature, wind, and humidity stats.
+  with temperature, wind, and humidity stats in MongoDB.
 
 ![Pipeline diagram](docs/pipeline.svg)
 
@@ -23,23 +23,23 @@ and backed by Postgres.
 - `scripts/bronze.py` data extraction and bronze write
 - `scripts/silver.py` validation and silver write
 - `scripts/gold.py` gold aggregations
-- `data/` output storage (mounted into the Airflow container)
+- `data/` local output storage (unused by the MongoDB-backed pipeline)
 
 ## Outputs
 
-All outputs are CSV and written atomically (temp file then replace).
+All outputs are stored in MongoDB collections.
 
 Bronze:
-- `data/bronze/state=STATE/date=YYYY-MM-DD_to_YYYY-MM-DD/hourly_weather.csv`
+- `bronze_state_{state}_date_{date_range}_hourly_weather`
 
 Silver:
-- `data/silver/hourly_weather.csv`
+- `silver_hourly_weather`
 
 Gold:
-- `data/gold/daily_state_weather.csv`
-- `data/gold/weekly_state_weather.csv` (current week only)
-- `data/gold/monthly_state_weather.csv`
-- `data/gold/yearly_state_weather.csv`
+- `gold_daily_state_weather`
+- `gold_weekly_state_weather` (current week only)
+- `gold_monthly_state_weather`
+- `gold_yearly_state_weather`
 
 ## Run with Docker
 
