@@ -1,7 +1,6 @@
 
+from pathlib import Path
 import pandas as pd
-
-from scripts.mongo_utils import get_db, silver_collection_name
 
 EXPECTED_COLUMNS = [
     "state",
@@ -13,13 +12,11 @@ EXPECTED_COLUMNS = [
 
 def flatten_hourly():
     frames = []
-    db = get_db()
-    for name in db.list_collection_names():
-        if name.startswith("bronze_state_") and name.endswith("_hourly_weather"):
-            collection = db[name]
-            docs = list(collection.find({}, {"_id": 0}))
-            if docs:
-                frames.append(pd.DataFrame(docs))
+    bronze_root = Path("data") / "bronze"
+    for path in bronze_root.rglob("hourly_weather.csv"):
+        df = pd.read_csv(path)
+        if not df.empty:
+            frames.append(df)
     if not frames:
         return
     df = pd.concat(frames, ignore_index=True)
@@ -39,9 +36,6 @@ def flatten_hourly():
     if df["state"].isna().any():
         df["state"] = df["state"].fillna("unknown")
 
-    collection_name = silver_collection_name("hourly_weather.csv")
-    collection = db[collection_name]
-    collection.delete_many({})
-    records = df.to_dict(orient="records")
-    if records:
-        collection.insert_many(records)
+    output_dir = Path("data") / "silver"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    df.to_csv(output_dir / "hourly_weather.csv", index=False)

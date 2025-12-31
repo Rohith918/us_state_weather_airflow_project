@@ -1,26 +1,18 @@
 
+from pathlib import Path
 import pandas as pd
 
-from scripts.mongo_utils import get_db, gold_collection_name, silver_collection_name
-
 def _load_silver_dataframe():
-    db = get_db()
-    collection_name = silver_collection_name("hourly_weather.csv")
-    collection = db[collection_name]
-    docs = list(collection.find({}, {"_id": 0}))
-    if not docs:
+    path = Path("data") / "silver" / "hourly_weather.csv"
+    if not path.exists():
         return pd.DataFrame()
-    return pd.DataFrame(docs)
+    return pd.read_csv(path)
 
 
-def _write_gold_collection(filename, df):
-    db = get_db()
-    collection_name = gold_collection_name(filename)
-    collection = db[collection_name]
-    collection.delete_many({})
-    records = df.to_dict(orient="records")
-    if records:
-        collection.insert_many(records)
+def _write_gold_csv(filename, df):
+    output_dir = Path("data") / "gold"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    df.to_csv(output_dir / filename, index=False)
 
 
 def daily_summary():
@@ -41,14 +33,14 @@ def daily_summary():
         max_humidity=("humidity", "max"),
     ).reset_index()
     daily_file = "daily_state_weather.csv"
-    _write_gold_collection(daily_file, agg)
+    _write_gold_csv(daily_file, agg)
 
     today = pd.Timestamp.utcnow().date()
     week_start = today - pd.Timedelta(days=today.weekday())
     week_end = week_start + pd.Timedelta(days=6)
     weekly = agg[(agg["date"] >= week_start) & (agg["date"] <= week_end)]
     weekly_file = "weekly_state_weather.csv"
-    _write_gold_collection(weekly_file, weekly)
+    _write_gold_csv(weekly_file, weekly)
 
     df["year"] = df["timestamp"].dt.year
     df["month"] = df["timestamp"].dt.month
@@ -64,7 +56,7 @@ def daily_summary():
         max_humidity=("humidity", "max"),
     ).reset_index()
     monthly_file = "monthly_state_weather.csv"
-    _write_gold_collection(monthly_file, monthly)
+    _write_gold_csv(monthly_file, monthly)
 
     yearly = df.groupby(["state", "year"]).agg(
         avg_temp=("temperature_2m", "mean"),
@@ -78,4 +70,4 @@ def daily_summary():
         max_humidity=("humidity", "max"),
     ).reset_index()
     yearly_file = "yearly_state_weather.csv"
-    _write_gold_collection(yearly_file, yearly)
+    _write_gold_csv(yearly_file, yearly)

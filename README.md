@@ -1,17 +1,17 @@
 # US State Weather Airflow Project
 
 Pipeline that pulls 5 years of hourly weather history per US state and builds
-bronze, silver, and gold datasets in MongoDB. Orchestrated with Apache Airflow
-and backed by Postgres for Airflow metadata.
+bronze, silver, and gold datasets in CSV format. Orchestrated with Apache Airflow
+and backed by Postgres.
 
 ## What it does
 
 - **Bronze**: fetches hourly weather history from Open-Meteo Archive and writes
-  documents into a per-state/date-range MongoDB collection.
+  `hourly_weather.csv` per state/date-range folder.
 - **Silver**: validates schema, coerces types, fills numeric nulls with means, and
-  writes a consolidated `silver_hourly_weather` collection.
+  writes a consolidated `hourly_weather.csv`.
 - **Gold**: produces daily, current-week daily, monthly, and yearly aggregates
-  with temperature, wind, and humidity stats in MongoDB.
+  with temperature, wind, and humidity stats.
 
 ![Pipeline diagram](docs/pipeline.svg)
 
@@ -23,23 +23,23 @@ and backed by Postgres for Airflow metadata.
 - `scripts/bronze.py` data extraction and bronze write
 - `scripts/silver.py` validation and silver write
 - `scripts/gold.py` gold aggregations
-- `data/` local output storage (unused by the MongoDB-backed pipeline)
+- `data/` output storage (mounted into the Airflow container)
 
 ## Outputs
 
-All outputs are stored in MongoDB collections.
+All outputs are CSV and written atomically (temp file then replace).
 
 Bronze:
-- `bronze_state_{state}_date_{date_range}_hourly_weather`
+- `data/bronze/state=STATE/date=YYYY-MM-DD_to_YYYY-MM-DD/hourly_weather.csv`
 
 Silver:
-- `silver_hourly_weather`
+- `data/silver/hourly_weather.csv`
 
 Gold:
-- `gold_daily_state_weather`
-- `gold_weekly_state_weather` (current week only)
-- `gold_monthly_state_weather`
-- `gold_yearly_state_weather`
+- `data/gold/daily_state_weather.csv`
+- `data/gold/weekly_state_weather.csv` (current week only)
+- `data/gold/monthly_state_weather.csv`
+- `data/gold/yearly_state_weather.csv`
 
 ## Run with Docker
 

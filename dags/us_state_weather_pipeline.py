@@ -29,7 +29,7 @@ with DAG(
     def load_states():
         return [{'state':s,'lat':lat,'lon':lon} for s,(lat,lon) in STATES.items()]
 
-    @task
+    @task(max_active_tis_per_dag=5)
     def ingest_state(state_obj):
         payload = fetch_weather(state_obj['state'],state_obj['lat'],state_obj['lon'])
         save_bronze(state_obj['state'], payload)

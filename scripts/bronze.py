@@ -1,11 +1,13 @@
 
+import os
+import random
+from pathlib import Path
 import requests
 from datetime import datetime, timedelta
 import time
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-
-from scripts.mongo_utils import bronze_collection_name, get_db
+import pandas as pd
 
 BASE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
@@ -13,6 +15,7 @@ def fetch_weather(state, lat, lon):
     end_date = datetime.utcnow().date()
     start_date = end_date - timedelta(days=5 * 365)
     session = requests.Session()
+    max_attempts = int(os.getenv("OPEN_METEO_MAX_ATTEMPTS", "8"))
     retries = Retry(
         total=5,
         backoff_factor=2,
@@ -35,23 +38,28 @@ def fetch_weather(state, lat, lon):
             "end_date": chunk_end.isoformat(),
             "timezone": "UTC",
         }
-        for attempt in range(4):
+        data = None
+        for attempt in range(max_attempts):
             try:
                 response = session.get(BASE_URL, params=params, timeout=(10, 120))
                 if response.status_code == 429:
                     retry_after = response.headers.get("Retry-After")
-                    wait = 2 ** attempt
+                    wait = min(120, 2 ** attempt)
                     if retry_after and retry_after.isdigit():
                         wait = int(retry_after)
-                    time.sleep(wait)
+                    time.sleep(wait + random.uniform(0, 1.5))
                     continue
                 response.raise_for_status()
                 data = response.json()
                 break
             except requests.exceptions.RequestException:
-                if attempt == 3:
+                if attempt == max_attempts - 1:
                     raise
-                time.sleep(2 ** attempt)
+                time.sleep(min(60, 2 ** attempt) + random.uniform(0, 1.5))
+        if data is None:
+            raise requests.exceptions.RequestException(
+                f"Failed to fetch data for {state} {cursor} to {chunk_end}"
+            )
 
         hourly = data.get("hourly", {})
         combined["hourly"]["time"].extend(hourly.get("time", []))
@@ -69,24 +77,15 @@ def save_bronze(state, payload):
     start_date = end_date - timedelta(days=5 * 365)
     date_range = f"{start_date.isoformat()}_to_{end_date.isoformat()}"
     hourly = payload["hourly"]
-    db = get_db()
-    collection_name = bronze_collection_name(state, date_range, "hourly_weather.csv")
-    collection = db[collection_name]
-    collection.delete_many({})
-    batch = []
-    batch_size = 5000
-    for i, ts in enumerate(hourly["time"]):
-        batch.append(
-            {
-                "state": state,
-                "timestamp": ts,
-                "temperature_2m": hourly["temperature_2m"][i],
-                "humidity": hourly["relative_humidity_2m"][i],
-                "wind_speed": hourly["wind_speed_10m"][i],
-            }
-        )
-        if len(batch) >= batch_size:
-            collection.insert_many(batch)
-            batch.clear()
-    if batch:
-        collection.insert_many(batch)
+    df = pd.DataFrame(
+        {
+            "state": state,
+            "timestamp": hourly["time"],
+            "temperature_2m": hourly["temperature_2m"],
+            "humidity": hourly["relative_humidity_2m"],
+            "wind_speed": hourly["wind_speed_10m"],
+        }
+    )
+    output_dir = Path("data") / "bronze" / f"state={state}" / f"date={date_range}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    df.to_csv(output_dir / "hourly_weather.csv", index=False)
